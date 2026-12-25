@@ -5,54 +5,18 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-
-data class CarQuestion(
-    val text: String,
-    val options: List<String>,
-    val correctIndex: Int
-)
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
 class QuizActivity : AppCompatActivity() {
+
+    private val questionList = mutableListOf<Question>()
+    private var currentIndex = 0
+    private var score = 0
 
     private lateinit var tvCounter: TextView
     private lateinit var tvQuestion: TextView
     private lateinit var optionButtons: List<Button>
-
-    private val questions = listOf(
-        CarQuestion(
-            text = "Какой привод у классического BMW M3 (E46)?",
-            options = listOf("Задний привод", "Передний привод", "Полный привод", "Подключаемый полный"),
-            correctIndex = 0
-        ),
-        CarQuestion(
-            text = "Какая марка выпускает модель Skyline GT-R?",
-            options = listOf("Toyota", "Nissan", "Honda", "Subaru"),
-            correctIndex = 1
-        ),
-        CarQuestion(
-            text = "Что означает аббревиатура ABS в автомобиле?",
-            options = listOf(
-                "Система курсовой устойчивости",
-                "Антиблокировочная система тормозов",
-                "Автоматическая коробка передач",
-                "Турбонаддув"
-            ),
-            correctIndex = 1
-        ),
-        CarQuestion(
-            text = "Какая страна является родиной бренда Porsche?",
-            options = listOf("Италия", "США", "Германия", "Франция"),
-            correctIndex = 2
-        ),
-        CarQuestion(
-            text = "Какой тип двигателя ставили на легендарную Mazda RX-7 (FD)?",
-            options = listOf("Роторно-поршневой", "Дизельный V8", "Оппозитный 6-цилиндровый", "Гибридный"),
-            correctIndex = 0
-        )
-    )
-
-    private var currentIndex = 0
-    private var score = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,42 +31,73 @@ class QuizActivity : AppCompatActivity() {
             findViewById(R.id.btnOption4)
         )
 
-        showQuestion()
+        loadQuestionsFromAssets()
 
-        optionButtons.forEachIndexed { index, button ->
-            button.setOnClickListener {
-                checkAnswer(index)
+        if (questionList.isNotEmpty()) {
+            showQuestion()
+            optionButtons.forEachIndexed { index, button ->
+                button.setOnClickListener {
+                    checkAnswer(index)
+                }
+            }
+        } else {
+            tvCounter.text = "Ошибка"
+            tvQuestion.text = "Не удалось загрузить вопросы из assets/questions.txt"
+            optionButtons.forEach { it.isEnabled = false }
+        }
+    }
+
+    private fun loadQuestionsFromAssets() {
+        questionList.clear()
+        BufferedReader(InputStreamReader(assets.open("questions.txt"))).use { reader ->
+            var line = reader.readLine()
+            while (line != null) {
+                if (line.isNotBlank()) {
+                    val parts = line.split("|")
+                    if (parts.size == 6) {
+                        val questionText = parts[0].trim()
+                        val options = listOf(
+                            parts[1].trim(),
+                            parts[2].trim(),
+                            parts[3].trim(),
+                            parts[4].trim()
+                        )
+                        val correctIndex = parts[5].trim().toIntOrNull() ?: 0
+                        questionList.add(Question(questionText, options, correctIndex))
+                    }
+                }
+                line = reader.readLine()
             }
         }
     }
 
     private fun showQuestion() {
-        val question = questions[currentIndex]
-        tvCounter.text = "Вопрос ${currentIndex + 1} из ${questions.size}"
-        tvQuestion.text = question.text
+        val question = questionList[currentIndex]
+        tvCounter.text = "Вопрос ${currentIndex + 1} из ${questionList.size}"
+        tvQuestion.text = question.questionText
 
         optionButtons.forEachIndexed { idx, button ->
-            button.text = question.options[idx]
+            button.text = question.options.getOrElse(idx) { "" }
             button.isEnabled = true
         }
     }
 
     private fun checkAnswer(selectedIndex: Int) {
-        val question = questions[currentIndex]
+        val question = questionList[currentIndex]
         if (selectedIndex == question.correctIndex) {
             score++
             Toast.makeText(this, "Верно!", Toast.LENGTH_SHORT).show()
         } else {
-            val rightAnswer = question.options[question.correctIndex]
+            val rightAnswer = question.options.getOrElse(question.correctIndex) { "" }
             Toast.makeText(this, "Мимо! Правильно: $rightAnswer", Toast.LENGTH_SHORT).show()
         }
 
         currentIndex++
-        if (currentIndex < questions.size) {
+        if (currentIndex < questionList.size) {
             showQuestion()
         } else {
             tvCounter.text = "Готово!"
-            tvQuestion.text = "Викторина завершена. Правильных ответов: $score из ${questions.size}"
+            tvQuestion.text = "Викторина завершена. Правильных ответов: $score из ${questionList.size}"
             optionButtons.forEach { it.isEnabled = false }
         }
     }
