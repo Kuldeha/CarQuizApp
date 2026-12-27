@@ -1,5 +1,6 @@
 package ru.example.carquizapp
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
@@ -11,20 +12,20 @@ import java.io.InputStreamReader
 class QuizActivity : AppCompatActivity() {
 
     private val questionList = mutableListOf<Question>()
-    private var currentIndex = 0
+    private var currentQuestionIndex = 0
     private var score = 0
 
-    private lateinit var tvCounter: TextView
-    private lateinit var tvQuestion: TextView
-    private lateinit var optionButtons: List<Button>
+    private lateinit var tvQuestionCount: TextView
+    private lateinit var tvQuestionText: TextView
+    private lateinit var btnOptions: List<Button>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_quiz)
 
-        tvCounter = findViewById(R.id.tvQuestionCounter)
-        tvQuestion = findViewById(R.id.tvQuestionText)
-        optionButtons = listOf(
+        tvQuestionCount = findViewById(R.id.tvQuestionCounter)
+        tvQuestionText = findViewById(R.id.tvQuestionText)
+        btnOptions = listOf(
             findViewById(R.id.btnOption1),
             findViewById(R.id.btnOption2),
             findViewById(R.id.btnOption3),
@@ -33,17 +34,19 @@ class QuizActivity : AppCompatActivity() {
 
         loadQuestionsFromAssets()
 
-        if (questionList.isNotEmpty()) {
-            showQuestion()
-            optionButtons.forEachIndexed { index, button ->
-                button.setOnClickListener {
-                    checkAnswer(index)
-                }
+        if (questionList.isEmpty()) {
+            tvQuestionCount.text = "Ошибка"
+            tvQuestionText.text = "Не удалось загрузить вопросы из assets/questions.txt"
+            btnOptions.forEach { it.isEnabled = false }
+            return
+        }
+
+        showNextQuestion()
+
+        btnOptions.forEachIndexed { index, button ->
+            button.setOnClickListener {
+                checkAnswer(index)
             }
-        } else {
-            tvCounter.text = "Ошибка"
-            tvQuestion.text = "Не удалось загрузить вопросы из assets/questions.txt"
-            optionButtons.forEach { it.isEnabled = false }
         }
     }
 
@@ -71,19 +74,29 @@ class QuizActivity : AppCompatActivity() {
         }
     }
 
-    private fun showQuestion() {
-        val question = questionList[currentIndex]
-        tvCounter.text = "Вопрос ${currentIndex + 1} из ${questionList.size}"
-        tvQuestion.text = question.questionText
+    private fun showNextQuestion() {
+        if (currentQuestionIndex >= questionList.size) {
+            val intent = Intent(this, ResultActivity::class.java).apply {
+                putExtra(ResultActivity.EXTRA_SCORE, score)
+                putExtra(ResultActivity.EXTRA_TOTAL, questionList.size)
+            }
+            startActivity(intent)
+            finish()
+            return
+        }
 
-        optionButtons.forEachIndexed { idx, button ->
-            button.text = question.options.getOrElse(idx) { "" }
+        val question = questionList[currentQuestionIndex]
+        tvQuestionCount.text = "Вопрос ${currentQuestionIndex + 1} из ${questionList.size}"
+        tvQuestionText.text = question.questionText
+
+        btnOptions.forEachIndexed { index, button ->
+            button.text = question.options.getOrElse(index) { "" }
             button.isEnabled = true
         }
     }
 
     private fun checkAnswer(selectedIndex: Int) {
-        val question = questionList[currentIndex]
+        val question = questionList[currentQuestionIndex]
         if (selectedIndex == question.correctIndex) {
             score++
             Toast.makeText(this, "Верно!", Toast.LENGTH_SHORT).show()
@@ -92,13 +105,7 @@ class QuizActivity : AppCompatActivity() {
             Toast.makeText(this, "Мимо! Правильно: $rightAnswer", Toast.LENGTH_SHORT).show()
         }
 
-        currentIndex++
-        if (currentIndex < questionList.size) {
-            showQuestion()
-        } else {
-            tvCounter.text = "Готово!"
-            tvQuestion.text = "Викторина завершена. Правильных ответов: $score из ${questionList.size}"
-            optionButtons.forEach { it.isEnabled = false }
-        }
+        currentQuestionIndex++
+        showNextQuestion()
     }
 }
